@@ -1,19 +1,79 @@
 import cv2
 import sys
 import shutil
-from renderer import frame_to_binary
+import termios
+import tty
+import select
+import os
+
+from renderer import render_frame
+
+
+MODES = {
+    1: "Binary",
+    2: "ASCII",
+    3: "Matrix",
+    4: "Edge Detection",
+    5: "Thermal",
+    6: "RGB Binary"
+}
 
 
 def main():
+
+    fd = sys.stdin.fileno()
+    old_settings = termios.tcgetattr(fd)
+
     camera = cv2.VideoCapture(1, cv2.CAP_AVFOUNDATION)
 
     if not camera.isOpened():
+        camera.release()
         raise RuntimeError("Could not access webcam")
 
-    print("\033[2J\033[?25l", end="")
+    mode = 1
+    resolution = 180
+    threshold = 128
+    running = True
 
     try:
-        while True:
+        tty.setcbreak(fd)
+
+        # Alternate screen and hide cursor
+        sys.stdout.write("\033[?1049h\033[?25l")
+        sys.stdout.flush()
+
+        while running:
+
+            # Read keyboard input without blocking
+            if select.select([sys.stdin], [], [], 0)[0]:
+
+                keys = os.read(fd, 32).decode(
+                    errors="ignore"
+                )
+
+                for key in keys:
+
+                    if key in "123456":
+                        mode = int(key)
+
+                    elif key in "+=":
+                        resolution = min(300, resolution + 10)
+
+                    elif key == "-":
+                        resolution = max(40, resolution - 10)
+
+                    elif key == "]":
+                        threshold = min(255, threshold + 5)
+
+                    elif key == "[":
+                        threshold = max(0, threshold - 5)
+
+                    elif key.lower() == "q":
+                        running = False
+
+            if not running:
+                break
+
             success, frame = camera.read()
 
             if not success:
@@ -22,23 +82,34 @@ def main():
             frame = cv2.flip(frame, 1)
 
             columns, rows = shutil.get_terminal_size()
+
             height, width = frame.shape[:2]
 
-            render_width = min(
-                100,
+            render_width = max(1, min(
+                resolution,
                 columns - 1,
-                int((rows - 1) * 2 * width / height)
+                int((rows - 2) * 2 * width / height)
+            ))
+
+            art = render_frame(
+                frame,
+                width=render_width,
+                mode=mode,
+                threshold=threshold
             )
 
-            binary_art = frame_to_binary(
-                frame,
-                width=max(1, render_width)
+            header = (
+                f"BINARY VISION | {MODES[mode]} | "
+                f"Width: {render_width} | "
+                f"Threshold: {threshold} | Q: Quit"
             )
 
             sys.stdout.write(
-                "\033[H\033[32m"
-                + binary_art
-                + "\033[J\033[0m"
+                "\033[H\033[0m"
+                + header[:columns - 1]
+                + "\033[K\n"
+                + art
+                + "\033[J"
             )
 
             sys.stdout.flush()
@@ -48,7 +119,18 @@ def main():
 
     finally:
         camera.release()
-        print("\033[0m\033[?25h")
+
+        termios.tcsetattr(
+            fd,
+            termios.TCSADRAIN,
+            old_settings
+        )
+
+        sys.stdout.write(
+            "\033[0m\033[?25h\033[?1049l"
+        )
+
+        sys.stdout.flush()
 
 
 if __name__ == "__main__":
