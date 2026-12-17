@@ -1,459 +1,259 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Binary Vision</title>
-
-    <style>
-        * {
-            box-sizing: border-box;
-        }
-
-        body {
-            margin: 0;
-            background: #090d10;
-            color: #e4e4e4;
-            font-family: monospace;
-        }
-
-        header {
-            padding: 24px;
-            border-bottom: 1px solid #26332b;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-        }
-
-        h1 {
-            color: #4ade80;
-            letter-spacing: 4px;
-            margin: 0;
-        }
-
-        main {
-            display: grid;
-            grid-template-columns: minmax(0, 1fr) 280px;
-            gap: 20px;
-            padding: 24px;
-        }
-
-        .screen {
-            background: #000;
-            border: 1px solid #26332b;
-            border-radius: 12px;
-            min-height: 400px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            overflow: hidden;
-        }
-
-        canvas {
-            max-width: 100%;
-            height: auto;
-        }
-
-        aside {
-            background: #101714;
-            border: 1px solid #26332b;
-            border-radius: 12px;
-            padding: 20px;
-        }
-
-        label {
-            display: block;
-            margin-top: 20px;
-            margin-bottom: 10px;
-            color: #a3b5a8;
-        }
-
-        select, button {
-            width: 100%;
-            padding: 12px;
-            background: #17231b;
-            color: #4ade80;
-            border: 1px solid #34523e;
-            border-radius: 6px;
-            font-family: monospace;
-        }
-
-        button {
-            cursor: pointer;
-            margin-top: 12px;
-        }
-
-        button:hover {
-            background: #23452d;
-        }
-
-        button:disabled {
-            opacity: 0.5;
-        }
-
-        input[type="range"] {
-            width: 100%;
-            accent-color: #4ade80;
-        }
-
-        input[type="checkbox"] {
-            accent-color: #4ade80;
-        }
-
-        #status {
-            color: #4ade80;
-        }
-
-        footer {
-            text-align: center;
-            color: #63776a;
-            padding: 20px;
-        }
-
-        @media (max-width: 800px) {
-            main {
-                grid-template-columns: 1fr;
-            }
-        }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Binary Vision</title>
+<style>
+:root { color-scheme:dark; --green:#4ade80; --line:#26372d; --muted:#91a99a; }
+* { box-sizing:border-box; }
+body { margin:0; background:#090d10; color:#e4e4e4; font:14px monospace; }
+header { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:20px 24px; border-bottom:1px solid var(--line); flex-wrap:wrap; }
+h1 { margin:0; font-size:clamp(20px,3vw,30px); letter-spacing:4px; color:var(--green); }
+.metrics { display:flex; gap:18px; color:var(--green); align-items:center; }
+main { display:grid; grid-template-columns:minmax(0,1fr) 290px; gap:18px; padding:20px 24px; align-items:start; }
+.viewer { min-width:0; }
+.screen { background:#000; border:1px solid var(--line); border-radius:12px; min-height:260px; height:clamp(260px,68vh,900px); display:grid; place-items:center; position:relative; overflow:hidden; }
+.screen:fullscreen { width:100%; height:100%; border:0; border-radius:0; }
+canvas { display:block; max-width:100%; max-height:100%; width:auto; height:auto; object-fit:contain; }
+#output { width:100%; height:100%; }
+#placeholder { position:absolute; color:var(--muted); pointer-events:none; text-align:center; padding:20px; }
+.toolbar { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-top:10px; }
+aside { background:#101714; border:1px solid var(--line); border-radius:12px; padding:18px; }
+h2 { margin:0 0 16px; font-size:18px; }
+label { display:block; color:var(--muted); margin:14px 0 7px; }
+select,button { width:100%; min-width:0; padding:10px; border:1px solid #34523e; border-radius:6px; color:var(--green); background:#17231b; font:inherit; }
+button { cursor:pointer; } button:hover:not(:disabled) { background:#23452d; } button:disabled { opacity:.45; cursor:default; }
+button.recording { color:#ff9a9a; border-color:#b64a4a; }
+input[type=range] { width:100%; accent-color:var(--green); }
+input[type=checkbox] { accent-color:var(--green); }
+input[type=color] { width:100%; height:34px; background:#17231b; border:1px solid #34523e; border-radius:6px; }
+.toggles { display:grid; gap:8px; margin:16px 0; }
+.toggles label { margin:0; display:flex; align-items:center; gap:8px; }
+.controls { display:grid; gap:8px; }
+.note { color:var(--muted); font-size:12px; line-height:1.5; }
+#message { min-height:20px; color:var(--muted); margin:12px 0; overflow-wrap:anywhere; }
+footer { color:var(--muted); text-align:center; padding:0 20px 20px; }
+@media(max-width:800px) { main { grid-template-columns:1fr; padding:12px; } .screen { height:48vh; } .toolbar { grid-template-columns:repeat(2,1fr); } }
+</style>
 </head>
-
 <body>
-
-<header>
-    <h1>BINARY VISION</h1>
-    <span id="status">OFFLINE</span>
-</header>
-
+<header><h1>BINARY VISION</h1><div class="metrics"><span id="status">OFFLINE</span><span id="fps">-- FPS</span></div></header>
 <main>
-
-    <section class="screen">
-        <canvas id="output"></canvas>
-    </section>
-
-    <aside>
-        <h2>Controls</h2>
-
-        <label>Camera</label>
-        <select id="camera">
-            <option value="">Default camera</option>
-        </select>
-
-        <label>Rendering Mode</label>
-        <select id="mode">
-            <option value="1">Binary</option>
-            <option value="2">ASCII</option>
-            <option value="3">Matrix</option>
-            <option value="4">Edge Detection</option>
-            <option value="5">Thermal</option>
-            <option value="6">RGB Binary</option>
-        </select>
-
-        <label>
-            Resolution:
-            <span id="widthValue">180</span>
-        </label>
-
-        <input type="range" id="width"
-               min="40" max="300" value="180">
-
-        <label>
-            Threshold:
-            <span id="thresholdValue">128</span>
-        </label>
-
-        <input type="range" id="threshold"
-               min="0" max="255" value="128">
-
-        <label>
-            <input type="checkbox" id="background">
-            AI Background Removal
-        </label>
-
-        <label>
-            <input type="checkbox" id="face">
-            Face Tracking
-        </label>
-
-        <button id="start">START CAMERA</button>
-        <button id="stop">STOP CAMERA</button>
-
-    </aside>
-
+<section class="viewer">
+<div class="screen" id="screen"><canvas id="output" width="960" height="540"></canvas><div id="placeholder">CAMERA OFFLINE<br>Start your camera to render live art.</div></div>
+<div class="toolbar">
+<button id="snapshot" disabled>CAPTURE PNG</button><button id="record" disabled>RECORD VIDEO</button><button id="gif" disabled>EXPORT GIF</button><button id="fullscreen">FULLSCREEN</button>
+</div>
+<p id="message" role="status" aria-live="polite"></p>
+</section>
+<aside>
+<h2>Controls</h2>
+<label for="camera">Camera</label><select id="camera"><option value="">Default camera</option></select>
+<label for="mode">Rendering mode</label><select id="mode"><option value="1">Binary</option><option value="2">ASCII</option><option value="3">Matrix</option><option value="4">Edge Detection</option><option value="5">Thermal-style</option><option value="6">RGB Binary</option></select>
+<label for="width">Resolution: <span id="widthValue">180</span></label><input type="range" id="width" min="40" max="300" value="180">
+<label for="threshold">Threshold: <span id="thresholdValue">128</span></label><input type="range" id="threshold" min="0" max="255" value="128">
+<label for="brightness">Brightness: <span id="brightnessValue">100%</span></label><input type="range" id="brightness" min="25" max="250" value="100">
+<label for="palette">Monochrome colour</label><input id="palette" type="color" value="#00ff00"><p class="note">Applies to Binary, ASCII, Matrix and Edge modes. Thermal and RGB retain their own colours.</p>
+<div class="toggles"><label><input type="checkbox" id="background"> AI Background Removal</label><label><input type="checkbox" id="face"> Face Tracking</label><label><input type="checkbox" id="mirror" checked> Mirror Camera</label></div>
+<div class="controls"><button id="start">START CAMERA</button><button id="stop" disabled>STOP CAMERA</button></div>
+</aside>
 </main>
-
-<footer>
-    BINARY VISION — Real-time computer vision engine
-</footer>
-
+<footer>LOCAL PROCESSING / NO AUDIO RECORDING</footer>
 <video id="video" autoplay playsinline muted hidden></video>
-
 <script>
-
-    const $ = id => document.getElementById(id);
-
-    const video = $("video");
-    const output = $("output");
-    const ctx = output.getContext("2d");
-
-    const capture = document.createElement("canvas");
-    const captureCtx = capture.getContext("2d");
-
-    let stream = null;
-    let running = false;
-    let session = 0;
-
-    $("width").oninput = () => {
-        $("widthValue").textContent = $("width").value;
+'use strict';
+const $ = id => document.getElementById(id);
+const video = $('video'), output = $('output'), ctx = output.getContext('2d');
+const capture = document.createElement('canvas'), captureCtx = capture.getContext('2d');
+let stream = null, running = false, session = 0, ready = false, lastFrame = 0, fps = 0, pending = null;
+let recording = null, gifJob = null;
+const message = text => { $('message').textContent = text; };
+const clamp = n => Math.max(0, Math.min(255, Math.round(n)));
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+const toBlob = (canvas, type, quality) => new Promise(resolve => canvas.toBlob(resolve, type, quality));
+function updateButtons() {
+  $('snapshot').disabled = !ready;
+  $('record').disabled = !recording && (!ready || !!gifJob || !window.MediaRecorder || !output.captureStream);
+  $('gif').disabled = !ready || !!recording || !!gifJob;
+  $('stop').disabled = !stream && !running;
+  $('placeholder').hidden = ready;
+}
+for (const name of ['width','threshold','brightness']) {
+  $(name).oninput = () => { $(name+'Value').textContent = $(name).value + (name==='brightness'?'%':''); };
+}
+async function listCameras() {
+  const devices = await navigator.mediaDevices.enumerateDevices();
+  const active = stream?.getVideoTracks()[0]?.getSettings().deviceId;
+  $('camera').replaceChildren(new Option('Default camera',''));
+  devices.filter(d=>d.kind==='videoinput').forEach((d,i)=>$('camera').appendChild(new Option(d.label||`Camera ${i+1}`,d.deviceId)));
+  if (active) $('camera').value = active;
+}
+async function startCamera() {
+  const selected = $('camera').value;
+  stopCamera();
+  const current = session;
+  $('start').disabled = true;
+  message('Requesting camera permission…');
+  try {
+    if (!navigator.mediaDevices?.getUserMedia) throw new Error('Camera requires localhost or HTTPS.');
+    const newStream = await navigator.mediaDevices.getUserMedia({video:selected?{deviceId:{exact:selected}}:true,audio:false});
+    if (current!==session) { newStream.getTracks().forEach(t=>t.stop()); return; }
+    stream = newStream; video.srcObject = stream;
+    stream.getVideoTracks()[0].addEventListener('ended',()=>{if(current===session) stopCamera();});
+    updateButtons();
+    await video.play();
+    if(current!==session) return;
+    await listCameras();
+    if(current!==session) return;
+    running = true; $('status').textContent = '● LIVE'; message('');
+    renderLoop(current);
+  } catch(error) {
+    if(current===session) { stopCamera(); message(error.message); }
+  } finally { $('start').disabled = false; }
+}
+function stopCamera() {
+  running = false; session++; ready = false; fps=0; lastFrame=0;
+  pending?.abort(); pending=null;
+  if (recording) finishRecording();
+  if (gifJob) gifJob.cancelled=true;
+  stream?.getTracks().forEach(t=>t.stop()); stream=null; video.srcObject=null;
+  ctx.fillStyle='#000'; ctx.fillRect(0,0,output.width,output.height);
+  $('status').textContent='OFFLINE'; $('fps').textContent='-- FPS';
+  updateButtons();
+}
+function drawArt(art, mode) {
+  const lines=art.split('\n');
+  const columns=Math.max(1,...art.replace(/\x1b\[[0-9;]*m/g,'').split('\n').map(s=>s.length));
+  const cw=8,ch=16,w=columns*cw,h=lines.length*ch;
+  if(output.width!==w) output.width=w;
+  if(output.height!==h) output.height=h;
+  ctx.fillStyle='#000'; ctx.fillRect(0,0,w,h);
+  ctx.font='13px monospace'; ctx.textBaseline='middle'; ctx.textAlign='center';
+  const hex=$('palette').value.slice(1), palette=[0,2,4].map(i=>parseInt(hex.slice(i,i+2),16));
+  const gain=Number($('brightness').value)/100, mono=mode<=4;
+  let rgb=[221,221,221], previous='';
+  lines.forEach((line,y)=>{
+    let x=0;
+    const tokens=line.match(/\x1b\[[0-9;]*m|[^\x1b]+/g)||[];
+    tokens.forEach(token=>{
+      if(token.startsWith('\x1b[')) {
+        const values=token.slice(2,-1).split(';').map(Number);
+        if(values[0]===38 && values[1]===2) rgb=values.slice(2,5);
+        else if(values[0]===0) rgb=[221,221,221];
+      } else {
+        const level=mode===2?1:Math.max(...rgb)/255;
+        const c=(mono?palette.map(v=>v*level):rgb).map(v=>clamp(v*gain));
+        const color=`rgb(${c.join(',')})`;
+        if(color!==previous) { ctx.fillStyle=color; previous=color; }
+        for(const char of token) { if(char!==' ') ctx.fillText(char,x*cw+cw/2,y*ch+ch/2); x++; }
+      }
+    });
+  });
+}
+async function renderLoop(current) {
+  if(!running||current!==session) return;
+  try {
+    if(!video.videoWidth) { requestAnimationFrame(()=>renderLoop(current)); return; }
+    capture.width=640; capture.height=Math.max(1,Math.round(640*video.videoHeight/video.videoWidth));
+    captureCtx.drawImage(video,0,0,capture.width,capture.height);
+    const blob=await toBlob(capture,'image/jpeg',0.8);
+    if(current!==session) return;
+    if(!blob) throw new Error('Frame capture failed');
+    const mode=Number($('mode').value);
+    const params=new URLSearchParams({mode,width:$('width').value,threshold:$('threshold').value,background:$('background').checked,face:$('face').checked,mirror:$('mirror').checked});
+    const controller=new AbortController(); pending=controller;
+    const response=await fetch(`/render?${params}`,{method:'POST',headers:{'Content-Type':'image/jpeg'},body:blob,signal:controller.signal});
+    if(!response.ok) throw new Error(`Rendering failed (${response.status})`);
+    const art=await response.text();
+    if(current!==session||!running) return;
+    pending=null; drawArt(art,mode);
+    const now=performance.now();
+    if(lastFrame) { const rate=1000/Math.max(1,now-lastFrame); fps=fps?0.85*fps+0.15*rate:rate; $('fps').textContent=`${fps.toFixed(1)} FPS`; }
+    lastFrame=now;
+    if(!ready) { ready=true; updateButtons(); }
+    if(recording) copyFrame(recording.canvas,recording.ctx);
+    requestAnimationFrame(()=>renderLoop(current));
+  } catch(error) { if(current===session) { stopCamera(); message(error.message); } }
+}
+function download(blob,name) {
+  const url=URL.createObjectURL(blob), a=document.createElement('a');
+  a.href=url; a.download=name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+function exportCanvas(maxSize) {
+  const c=document.createElement('canvas'), scale=Math.min(1,maxSize/Math.max(output.width,output.height));
+  c.width=Math.max(2,2*Math.floor(output.width*scale/2));
+  c.height=Math.max(2,2*Math.floor(output.height*scale/2));
+  return c;
+}
+function copyFrame(c,cctx) {
+  const scale=Math.min(c.width/output.width,c.height/output.height),w=output.width*scale,h=output.height*scale;
+  cctx.fillStyle='#000'; cctx.fillRect(0,0,c.width,c.height);
+  cctx.drawImage(output,(c.width-w)/2,(c.height-h)/2,w,h);
+}
+$('snapshot').onclick=async()=>{
+  const blob=await toBlob(output,'image/png');
+  if(blob) { download(blob,'binary-vision.png'); message('PNG exported.'); }
+  else message('PNG capture failed.');
+};
+function finishRecording() {
+  if(recording && recording.recorder.state!=='inactive') recording.recorder.stop();
+}
+$('record').onclick=()=>{
+  if(recording) { finishRecording(); return; }
+  let media;
+  try {
+    const c=exportCanvas(1280), cctx=c.getContext('2d'); copyFrame(c,cctx);
+    media=c.captureStream(30);
+    const mime=['video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm','video/mp4'].find(t=>MediaRecorder.isTypeSupported(t));
+    const recorder=new MediaRecorder(media,mime?{mimeType:mime}:{}), chunks=[];
+    const job={recorder,canvas:c,ctx:cctx,failed:false}; recording=job;
+    recorder.ondataavailable=e=>{if(e.data.size) chunks.push(e.data);};
+    recorder.onerror=()=>{ job.failed=true; message('Video recording failed.'); finishRecording(); };
+    recorder.onstop=()=>{
+      clearTimeout(job.timer); media.getTracks().forEach(t=>t.stop());
+      if(!job.failed && chunks.length) {
+        const type=recorder.mimeType||chunks[0].type||'video/webm';
+        download(new Blob(chunks,{type}),`binary-vision.${type.includes('mp4')?'mp4':'webm'}`);
+        message('Video exported.');
+      }
+      if(recording===job) recording=null;
+      $('record').textContent='RECORD VIDEO'; $('record').classList.remove('recording'); updateButtons();
     };
-
-    $("threshold").oninput = () => {
-        $("thresholdValue").textContent = $("threshold").value;
-    };
-
-    async function listCameras() {
-
-        const devices =
-            await navigator.mediaDevices.enumerateDevices();
-
-        const active = stream
-            ?.getVideoTracks()[0]
-            ?.getSettings().deviceId;
-
-        $("camera").replaceChildren(
-            new Option("Default camera", "")
-        );
-
-        devices
-            .filter(device => device.kind === "videoinput")
-            .forEach((device, index) => {
-
-                const option = new Option(
-                    device.label || `Camera ${index + 1}`,
-                    device.deviceId
-                );
-
-                $("camera").appendChild(option);
-            });
-
-        if (active) {
-            $("camera").value = active;
-        }
+    recorder.start(500);
+    job.timer=setTimeout(finishRecording,60000);
+    $('record').textContent='STOP RECORDING'; $('record').classList.add('recording');
+    message('Recording video locally (60-second maximum).'); updateButtons();
+  } catch(error) { media?.getTracks().forEach(t=>t.stop()); recording=null; updateButtons(); message(error.message); }
+};
+$('gif').onclick=async()=>{
+  const job={cancelled:false}; gifJob=job; updateButtons();
+  try {
+    const c=exportCanvas(640), cctx=c.getContext('2d'), data=new FormData();
+    const start=performance.now();
+    for(let i=0;i<24;i++) {
+      await sleep(Math.max(0,start+i*125-performance.now()));
+      if(job.cancelled||!running) throw new Error('GIF capture cancelled.');
+      copyFrame(c,cctx); const blob=await toBlob(c,'image/jpeg',0.9);
+      if(!blob) throw new Error('GIF frame capture failed');
+      data.append('frames',blob,`frame-${i}.jpg`);
+      message(`Capturing GIF: ${i+1}/24 frames`);
     }
-
-    async function startCamera() {
-
-        stopCamera();
-
-        const currentSession = session;
-
-        $("start").disabled = true;
-
-        try {
-
-            const selected = $("camera").value;
-
-            const newStream =
-                await navigator.mediaDevices.getUserMedia({
-                    video: selected
-                        ? { deviceId: { exact: selected } }
-                        : true,
-                    audio: false
-                });
-
-            if (currentSession !== session) {
-                newStream.getTracks().forEach(t => t.stop());
-                return;
-            }
-
-            stream = newStream;
-            video.srcObject = stream;
-
-            await video.play();
-
-            if (currentSession !== session) return;
-
-            await listCameras();
-
-            if (currentSession !== session) return;
-
-            running = true;
-
-            $("status").textContent = "● LIVE";
-
-            renderLoop(currentSession);
-
-        } catch (error) {
-
-            if (currentSession === session) {
-                stopCamera();
-                $("status").textContent = error.message;
-            }
-
-        } finally {
-            $("start").disabled = false;
-        }
-    }
-
-    function stopCamera() {
-
-        running = false;
-        session++;
-
-        if (stream) {
-            stream.getTracks().forEach(track => track.stop());
-            stream = null;
-        }
-
-        video.srcObject = null;
-
-        $("status").textContent = "OFFLINE";
-    }
-
-    function drawArt(art) {
-
-        const lines = art.split("\n");
-
-        const plain = art.replace(/\x1b\[[0-9;]*m/g, "");
-
-        const columns = Math.max(
-            1,
-            ...plain.split("\n").map(line => line.length)
-        );
-
-        const charWidth = 6;
-        const charHeight = 12;
-
-        output.width = columns * charWidth;
-        output.height = lines.length * charHeight;
-
-        ctx.fillStyle = "#000";
-        ctx.fillRect(0, 0, output.width, output.height);
-
-        ctx.font = "10px monospace";
-        ctx.textBaseline = "top";
-
-        let color = "#dddddd";
-
-        lines.forEach((line, y) => {
-
-            let x = 0;
-
-            const tokens = line.match(
-                /\x1b\[[0-9;]*m|[^\x1b]+/g
-            ) || [];
-
-            tokens.forEach(token => {
-
-                if (token.startsWith("\x1b[")) {
-
-                    const values = token
-                        .slice(2, -1)
-                        .split(";")
-                        .map(Number);
-
-                    if (values[0] === 38 &&
-                        values[1] === 2) {
-
-                        color = `rgb(${values[2]},${values[3]},${values[4]})`;
-
-                    } else if (values[0] === 0) {
-
-                        color = "#dddddd";
-                    }
-
-                } else {
-
-                    ctx.fillStyle = color;
-
-                    ctx.fillText(
-                        token,
-                        x * charWidth,
-                        y * charHeight
-                    );
-
-                    x += token.length;
-                }
-            });
-        });
-    }
-
-    async function renderLoop(currentSession) {
-
-        if (!running || currentSession !== session) return;
-
-        try {
-
-            capture.width = 640;
-
-            capture.height = Math.max(
-                1,
-                Math.round(
-                    640 * video.videoHeight / video.videoWidth
-                )
-            );
-
-            captureCtx.drawImage(
-                video,
-                0, 0,
-                capture.width,
-                capture.height
-            );
-
-            const image = await new Promise(resolve => {
-                capture.toBlob(resolve, "image/jpeg", 0.8);
-            });
-
-            if (!image) throw new Error("Frame capture failed");
-
-            const params = new URLSearchParams({
-                mode: $("mode").value,
-                width: $("width").value,
-                threshold: $("threshold").value,
-                background: $("background").checked,
-                face: $("face").checked
-            });
-
-            const response = await fetch(`/render?${params}`, {
-                method: "POST",
-                headers: {
-                    "Content-Type": "image/jpeg"
-                },
-                body: image
-            });
-
-            if (!response.ok) {
-                throw new Error("Rendering failed");
-            }
-
-            const art = await response.text();
-
-            if (!running || currentSession !== session) return;
-
-            drawArt(art);
-
-            requestAnimationFrame(() => {
-                renderLoop(currentSession);
-            });
-
-        } catch (error) {
-
-            if (currentSession === session) {
-                stopCamera();
-                $("status").textContent = error.message;
-            }
-        }
-    }
-
-    $("start").onclick = startCamera;
-    $("stop").onclick = stopCamera;
-
-    $("camera").onchange = () => {
-        if (running) startCamera();
-    };
-
+    if(job.cancelled) return;
+    message('Encoding GIF…');
+    const response=await fetch('/gif',{method:'POST',body:data});
+    if(!response.ok) throw new Error(`GIF export failed (${response.status})`);
+    const blob=await response.blob();
+    if(!job.cancelled) { download(blob,'binary-vision.gif'); message('GIF exported.'); }
+  } catch(error) { message(error.message); }
+  finally { if(gifJob===job) gifJob=null; updateButtons(); }
+};
+$('fullscreen').onclick=async()=>{try{ if(document.fullscreenElement) await document.exitFullscreen(); else await $('screen').requestFullscreen(); }catch(error){message(error.message);} };
+$('start').onclick=startCamera; $('stop').onclick=stopCamera;
+$('camera').onchange=()=>{if(running) startCamera();};
+window.addEventListener('pagehide',stopCamera);
+updateButtons();
 </script>
-
 </body>
 </html>
