@@ -91,7 +91,7 @@ curl -fL 'https://huggingface.co/opencv/opencv_zoo/resolve/main/models/human_seg
 python src/app.py
 ```
 
-Open <http://127.0.0.1:5000>, start the camera and grant camera permission. Use the camera selector if macOS selects an iPhone or another external camera. Stop the server with Ctrl+C when finished.
+Open <http://127.0.0.1:8000>, start the camera and grant camera permission. Use the camera selector if macOS selects an iPhone or another external camera. Stop the server with Ctrl+C when finished.
 
 ### Terminal interface
 
