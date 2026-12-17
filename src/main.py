@@ -7,6 +7,7 @@ import select
 import os
 
 from renderer import render_frame
+from vision import VisionEngine
 
 
 MODES = {
@@ -33,9 +34,14 @@ def main():
     mode = 1
     resolution = 180
     threshold = 128
+
     running = True
+    background_removal = False
+    face_tracking = False
 
     try:
+        vision = VisionEngine()
+
         tty.setcbreak(fd)
 
         # Alternate screen and hide cursor
@@ -53,27 +59,40 @@ def main():
 
                 for key in keys:
 
+                    # Switch rendering modes
                     if key in "123456":
                         mode = int(key)
 
+                    # Adjust resolution
                     elif key in "+=":
                         resolution = min(300, resolution + 10)
 
                     elif key == "-":
                         resolution = max(40, resolution - 10)
 
+                    # Adjust threshold
                     elif key == "]":
                         threshold = min(255, threshold + 5)
 
                     elif key == "[":
                         threshold = max(0, threshold - 5)
 
+                    # Toggle background removal
+                    elif key.lower() == "b":
+                        background_removal = not background_removal
+
+                    # Toggle face tracking
+                    elif key.lower() == "f":
+                        face_tracking = not face_tracking
+
+                    # Quit
                     elif key.lower() == "q":
                         running = False
 
             if not running:
                 break
 
+            # Capture webcam frame
             success, frame = camera.read()
 
             if not success:
@@ -81,6 +100,17 @@ def main():
 
             frame = cv2.flip(frame, 1)
 
+            # Automatic face tracking and zoom
+            if face_tracking:
+                frame = vision.track_face(frame)
+
+            # AI background segmentation
+            mask = None
+
+            if background_removal:
+                mask = vision.segment_person(frame)
+
+            # Calculate terminal dimensions
             columns, rows = shutil.get_terminal_size()
 
             height, width = frame.shape[:2]
@@ -91,19 +121,29 @@ def main():
                 int((rows - 2) * 2 * width / height)
             ))
 
+            # Generate rendered output
             art = render_frame(
                 frame,
                 width=render_width,
                 mode=mode,
-                threshold=threshold
+                threshold=threshold,
+                mask=mask
             )
 
+            # Feature status
+            bg_status = "ON" if background_removal else "OFF"
+            face_status = "ON" if face_tracking else "OFF"
+
+            # Application header
             header = (
                 f"BINARY VISION | {MODES[mode]} | "
                 f"Width: {render_width} | "
-                f"Threshold: {threshold} | Q: Quit"
+                f"Threshold: {threshold} | "
+                f"BG: {bg_status} | "
+                f"Face: {face_status} | Q: Quit"
             )
 
+            # Display output
             sys.stdout.write(
                 "\033[H\033[0m"
                 + header[:columns - 1]
@@ -118,6 +158,7 @@ def main():
         pass
 
     finally:
+
         camera.release()
 
         termios.tcsetattr(

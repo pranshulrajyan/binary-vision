@@ -14,7 +14,13 @@ def colored_char(char, r, g, b):
     return f"\033[38;2;{r};{g};{b}m{char}"
 
 
-def render_frame(frame, width=180, mode=1, threshold=128):
+def render_frame(
+    frame,
+    width=180,
+    mode=1,
+    threshold=128,
+    mask=None
+):
 
     height, original_width = frame.shape[:2]
 
@@ -50,12 +56,25 @@ def render_frame(frame, width=180, mode=1, threshold=128):
         rng = np.random.default_rng(tick)
         digits = rng.integers(0, 2, size=gray.shape)
 
+    # Resize segmentation mask
+    if mask is not None:
+        mask = cv2.resize(
+            mask,
+            (width, new_height),
+            interpolation=cv2.INTER_NEAREST
+        )
+
     rows = []
 
     for y in range(new_height):
         characters = []
 
         for x in range(width):
+
+            # Skip background pixels
+            if mask is not None and mask[y, x] == 0:
+                characters.append(" ")
+                continue
 
             brightness = int(gray[y, x])
             char = "1" if brightness >= threshold else "0"
