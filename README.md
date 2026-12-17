@@ -9,7 +9,6 @@
 
 Binary Vision transforms live webcam footage into character-based artwork using image processing and pretrained human segmentation. It offers both a terminal interface and a browser interface served locally by Flask.
 
-![Binary Vision Demo](assets/demo.png)
 <!-- Add your own demo here after saving assets/demo.gif:
 ![Binary Vision demo](assets/demo.gif)
 -->
