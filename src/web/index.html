@@ -1,0 +1,459 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Binary Vision</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            background: #090d10;
+            color: #e4e4e4;
+            font-family: monospace;
+        }
+
+        header {
+            padding: 24px;
+            border-bottom: 1px solid #26332b;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        h1 {
+            color: #4ade80;
+            letter-spacing: 4px;
+            margin: 0;
+        }
+
+        main {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) 280px;
+            gap: 20px;
+            padding: 24px;
+        }
+
+        .screen {
+            background: #000;
+            border: 1px solid #26332b;
+            border-radius: 12px;
+            min-height: 400px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+
+        canvas {
+            max-width: 100%;
+            height: auto;
+        }
+
+        aside {
+            background: #101714;
+            border: 1px solid #26332b;
+            border-radius: 12px;
+            padding: 20px;
+        }
+
+        label {
+            display: block;
+            margin-top: 20px;
+            margin-bottom: 10px;
+            color: #a3b5a8;
+        }
+
+        select, button {
+            width: 100%;
+            padding: 12px;
+            background: #17231b;
+            color: #4ade80;
+            border: 1px solid #34523e;
+            border-radius: 6px;
+            font-family: monospace;
+        }
+
+        button {
+            cursor: pointer;
+            margin-top: 12px;
+        }
+
+        button:hover {
+            background: #23452d;
+        }
+
+        button:disabled {
+            opacity: 0.5;
+        }
+
+        input[type="range"] {
+            width: 100%;
+            accent-color: #4ade80;
+        }
+
+        input[type="checkbox"] {
+            accent-color: #4ade80;
+        }
+
+        #status {
+            color: #4ade80;
+        }
+
+        footer {
+            text-align: center;
+            color: #63776a;
+            padding: 20px;
+        }
+
+        @media (max-width: 800px) {
+            main {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<header>
+    <h1>BINARY VISION</h1>
+    <span id="status">OFFLINE</span>
+</header>
+
+<main>
+
+    <section class="screen">
+        <canvas id="output"></canvas>
+    </section>
+
+    <aside>
+        <h2>Controls</h2>
+
+        <label>Camera</label>
+        <select id="camera">
+            <option value="">Default camera</option>
+        </select>
+
+        <label>Rendering Mode</label>
+        <select id="mode">
+            <option value="1">Binary</option>
+            <option value="2">ASCII</option>
+            <option value="3">Matrix</option>
+            <option value="4">Edge Detection</option>
+            <option value="5">Thermal</option>
+            <option value="6">RGB Binary</option>
+        </select>
+
+        <label>
+            Resolution:
+            <span id="widthValue">180</span>
+        </label>
+
+        <input type="range" id="width"
+               min="40" max="300" value="180">
+
+        <label>
+            Threshold:
+            <span id="thresholdValue">128</span>
+        </label>
+
+        <input type="range" id="threshold"
+               min="0" max="255" value="128">
+
+        <label>
+            <input type="checkbox" id="background">
+            AI Background Removal
+        </label>
+
+        <label>
+            <input type="checkbox" id="face">
+            Face Tracking
+        </label>
+
+        <button id="start">START CAMERA</button>
+        <button id="stop">STOP CAMERA</button>
+
+    </aside>
+
+</main>
+
+<footer>
+    BINARY VISION — Real-time computer vision engine
+</footer>
+
+<video id="video" autoplay playsinline muted hidden></video>
+
+<script>
+
+    const $ = id => document.getElementById(id);
+
+    const video = $("video");
+    const output = $("output");
+    const ctx = output.getContext("2d");
+
+    const capture = document.createElement("canvas");
+    const captureCtx = capture.getContext("2d");
+
+    let stream = null;
+    let running = false;
+    let session = 0;
+
+    $("width").oninput = () => {
+        $("widthValue").textContent = $("width").value;
+    };
+
+    $("threshold").oninput = () => {
+        $("thresholdValue").textContent = $("threshold").value;
+    };
+
+    async function listCameras() {
+
+        const devices =
+            await navigator.mediaDevices.enumerateDevices();
+
+        const active = stream
+            ?.getVideoTracks()[0]
+            ?.getSettings().deviceId;
+
+        $("camera").replaceChildren(
+            new Option("Default camera", "")
+        );
+
+        devices
+            .filter(device => device.kind === "videoinput")
+            .forEach((device, index) => {
+
+                const option = new Option(
+                    device.label || `Camera ${index + 1}`,
+                    device.deviceId
+                );
+
+                $("camera").appendChild(option);
+            });
+
+        if (active) {
+            $("camera").value = active;
+        }
+    }
+
+    async function startCamera() {
+
+        stopCamera();
+
+        const currentSession = session;
+
+        $("start").disabled = true;
+
+        try {
+
+            const selected = $("camera").value;
+
+            const newStream =
+                await navigator.mediaDevices.getUserMedia({
+                    video: selected
+                        ? { deviceId: { exact: selected } }
+                        : true,
+                    audio: false
+                });
+
+            if (currentSession !== session) {
+                newStream.getTracks().forEach(t => t.stop());
+                return;
+            }
+
+            stream = newStream;
+            video.srcObject = stream;
+
+            await video.play();
+
+            if (currentSession !== session) return;
+
+            await listCameras();
+
+            if (currentSession !== session) return;
+
+            running = true;
+
+            $("status").textContent = "● LIVE";
+
+            renderLoop(currentSession);
+
+        } catch (error) {
+
+            if (currentSession === session) {
+                stopCamera();
+                $("status").textContent = error.message;
+            }
+
+        } finally {
+            $("start").disabled = false;
+        }
+    }
+
+    function stopCamera() {
+
+        running = false;
+        session++;
+
+        if (stream) {
+            stream.getTracks().forEach(track => track.stop());
+            stream = null;
+        }
+
+        video.srcObject = null;
+
+        $("status").textContent = "OFFLINE";
+    }
+
+    function drawArt(art) {
+
+        const lines = art.split("\n");
+
+        const plain = art.replace(/\x1b\[[0-9;]*m/g, "");
+
+        const columns = Math.max(
+            1,
+            ...plain.split("\n").map(line => line.length)
+        );
+
+        const charWidth = 6;
+        const charHeight = 12;
+
+        output.width = columns * charWidth;
+        output.height = lines.length * charHeight;
+
+        ctx.fillStyle = "#000";
+        ctx.fillRect(0, 0, output.width, output.height);
+
+        ctx.font = "10px monospace";
+        ctx.textBaseline = "top";
+
+        let color = "#dddddd";
+
+        lines.forEach((line, y) => {
+
+            let x = 0;
+
+            const tokens = line.match(
+                /\x1b\[[0-9;]*m|[^\x1b]+/g
+            ) || [];
+
+            tokens.forEach(token => {
+
+                if (token.startsWith("\x1b[")) {
+
+                    const values = token
+                        .slice(2, -1)
+                        .split(";")
+                        .map(Number);
+
+                    if (values[0] === 38 &&
+                        values[1] === 2) {
+
+                        color = `rgb(${values[2]},${values[3]},${values[4]})`;
+
+                    } else if (values[0] === 0) {
+
+                        color = "#dddddd";
+                    }
+
+                } else {
+
+                    ctx.fillStyle = color;
+
+                    ctx.fillText(
+                        token,
+                        x * charWidth,
+                        y * charHeight
+                    );
+
+                    x += token.length;
+                }
+            });
+        });
+    }
+
+    async function renderLoop(currentSession) {
+
+        if (!running || currentSession !== session) return;
+
+        try {
+
+            capture.width = 640;
+
+            capture.height = Math.max(
+                1,
+                Math.round(
+                    640 * video.videoHeight / video.videoWidth
+                )
+            );
+
+            captureCtx.drawImage(
+                video,
+                0, 0,
+                capture.width,
+                capture.height
+            );
+
+            const image = await new Promise(resolve => {
+                capture.toBlob(resolve, "image/jpeg", 0.8);
+            });
+
+            if (!image) throw new Error("Frame capture failed");
+
+            const params = new URLSearchParams({
+                mode: $("mode").value,
+                width: $("width").value,
+                threshold: $("threshold").value,
+                background: $("background").checked,
+                face: $("face").checked
+            });
+
+            const response = await fetch(`/render?${params}`, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "image/jpeg"
+                },
+                body: image
+            });
+
+            if (!response.ok) {
+                throw new Error("Rendering failed");
+            }
+
+            const art = await response.text();
+
+            if (!running || currentSession !== session) return;
+
+            drawArt(art);
+
+            requestAnimationFrame(() => {
+                renderLoop(currentSession);
+            });
+
+        } catch (error) {
+
+            if (currentSession === session) {
+                stopCamera();
+                $("status").textContent = error.message;
+            }
+        }
+    }
+
+    $("start").onclick = startCamera;
+    $("stop").onclick = stopCamera;
+
+    $("camera").onchange = () => {
+        if (running) startCamera();
+    };
+
+</script>
+
+</body>
+</html>
